@@ -220,8 +220,7 @@ def analyze_python_code(source_code):
 
     # External security analysis tools
     all_findings.extend(run_bandit(source_code))
-    all_findings.extend(run_detect_secrets(source_code))
-
+    
     return all_findings
 
 
@@ -285,61 +284,3 @@ def run_bandit(source_code):
 
 
 
-
-# DETECT-SECRETS: Find potential exposed secrets
-def run_detect_secrets(source_code):
-    findings = []
-    temp_path = None
-
-    try:
-        # Create a temporary Python file
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            suffix=".py",
-            encoding="utf-8",
-            delete=False
-        ) as temp_file:
-            temp_file.write(source_code)
-            temp_path = temp_file.name
-
-        # Run detect-secrets on the temporary file
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "detect_secrets",
-                "scan",
-                temp_path
-            ],
-            capture_output=True,
-            text=True,
-            timeout=30
-        )
-
-        if result.returncode != 0:
-            raise RuntimeError(
-                result.stderr or "detect-secrets execution failed."
-            )
-
-        report = json.loads(result.stdout)
-
-        # Extract detected secrets without exposing their values
-        for file_results in report.get("results", {}).values():
-            for issue in file_results:
-                findings.append({
-                    "rule": "Potential Secret: " + issue["type"],
-                    "severity": "Medium",
-                    "line": issue["line_number"],
-                    "message": (
-                        "Potential exposed secret detected. "
-                        "Verify whether it is genuine."
-                    ),
-                    "source": "detect-secrets"
-                })
-
-        return findings
-
-    finally:
-        # Delete the temporary file
-        if temp_path and os.path.exists(temp_path):
-            os.remove(temp_path)
