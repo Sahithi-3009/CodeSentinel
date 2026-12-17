@@ -2,11 +2,13 @@
 import os
 import uuid
 import zipfile
+import logging
 
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .analyzer import analyze_python_code
+logger=logging.getLogger(__name__)
 
 @api_view(['POST'])
 def upload_project(request):
@@ -73,8 +75,12 @@ def upload_project(request):
                         "utf-8",
                         errors="replace"
                     )
-
-                findings = analyze_python_code(source_code)
+                try:
+                    findings = analyze_python_code(source_code)
+                    
+                except Exception:
+                    logger.exception("CodeSentinel analysis failed")
+                    raise
 
                 python_files.append({
                     "filename": file_name,
